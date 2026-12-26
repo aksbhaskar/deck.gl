@@ -42,3 +42,8 @@ package-lock.json
 .exit_code
 
 .yarn/
+
+# Local workspace files
+AGENTS.md
+.[Cc]odex/
+settings.local.json
