@@ -76,14 +76,19 @@ function triangulatePolygon(
 function triangulate(polygons: BinaryPolygonFeature) {
   const {polygonIndices, primitivePolygonIndices} = polygons;
   const triangles = [];
+  // On ordered rings, each polygon starts at the previous polygon's end.
+  const ordered =
+    polygonIndices.value.length > 2 &&
+    primitivePolygonIndices.value.every((value, i, offsets) => i === 0 || offsets[i - 1] <= value);
 
   let rangeStart = 0;
   for (let i = 0; i < polygonIndices.value.length - 1; i++) {
     const startPosition = polygonIndices.value[i];
     const endPosition = polygonIndices.value[i + 1];
 
-    // Extract hole indices between start & end position
-    const rangeEnd = primitivePolygonIndices.value.indexOf(endPosition);
+    // Include the previous boundary for empty polygons. Restart on missing or reversed ranges.
+    const from = ordered && rangeStart >= 0 && startPosition <= endPosition ? rangeStart : 0;
+    const rangeEnd = primitivePolygonIndices.value.indexOf(endPosition, from);
     const indices = primitivePolygonIndices.value.subarray(rangeStart, rangeEnd);
     rangeStart = rangeEnd;
 
