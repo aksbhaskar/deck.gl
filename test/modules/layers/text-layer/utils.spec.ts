@@ -266,3 +266,26 @@ test('TextLayer - utils#getTextFromBuffer', () => {
   expect(result.texts, 'binary converted to text strings').toEqual(['el ', 'ol!']);
   expect(result.characterCount, 'returns correct character count').toBe(6);
 });
+
+test('TextLayer - preserve leading empty labels with or without a final offset', () => {
+  const value = new Uint32Array([0x41, 0x10437]);
+  for (const startIndices of [
+    [0, 0, 0, 2],
+    [0, 0, 0]
+  ]) {
+    const result = getTextFromBuffer({value, length: 3, startIndices});
+    expect(result).toEqual({texts: ['', '', 'A\u{10437}'], characterCount: 2});
+  }
+});
+
+test('TextLayer - respect a final zero offset in a padded buffer', () => {
+  const characterSet = new Set<string>();
+  const result = getTextFromBuffer({
+    value: new Uint8Array([65, 66]),
+    length: 2,
+    startIndices: [0, 0, 0],
+    characterSet
+  });
+  expect(result).toEqual({texts: ['', ''], characterCount: 0});
+  expect(characterSet.size).toBe(0);
+});
