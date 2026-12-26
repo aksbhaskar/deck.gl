@@ -4,6 +4,7 @@
 
 import {expect, test, vi} from 'vitest';
 import {NullDevice} from '@luma.gl/core/test-utils';
+import type {GPUVectorModel} from '@luma.gl/engine';
 import {Field, FixedSizeList, Float32, Float64, vectorFromArray} from 'apache-arrow';
 import {ArrowConverter} from '@deck.gl/core/arrow';
 import {LayerColumns} from '../../../modules/core/src/lib/layer-columns';
@@ -43,6 +44,49 @@ function makeColumns(device: NullDevice) {
     'test'
   );
 }
+
+test('LayerColumns scans chunks once per draw and slices contiguous fallbacks', () => {
+  const device = new NullDevice({});
+  const columns = makeColumns(device);
+  const pass = device.beginRenderPass({});
+  const model = {setAttributeVectors: vi.fn(), drawBatches: vi.fn()};
+  const chunkLengths = [0, 1, 2, 0, 3, 4, 0, 5, 6];
+  const vector = {format: 'float32', length: 21, byteStride: 8, rowByteLength: 4};
+  const offsets = (chunks: {byteOffset: number}[]) => chunks.map(chunk => chunk.byteOffset);
+  let reads = 0;
+  const data = chunkLengths.map((length, index) => ({
+    ...vector,
+    buffer: {},
+    byteOffset: index * 4,
+    get length() {
+      reads++;
+      return length;
+    }
+  }));
+  (columns as any).prepared = {
+    length: vector.length,
+    chunkLengths,
+    columns: {
+      positions: {...vector, data},
+      radius: {...vector, data: [{...vector, buffer: {}, byteOffset: 4}]}
+    },
+    destroy() {}
+  };
+  try {
+    for (let i = 0; i < 2; i++) {
+      reads = 0;
+      columns.draw(model as unknown as GPUVectorModel, pass);
+      expect(reads).toBeLessThanOrEqual(3 * chunkLengths.length);
+      const [vectors] = model.setAttributeVectors.mock.calls[i];
+      expect(offsets(vectors.positions.data)).toEqual([4, 8, 16, 20, 28, 32]);
+      expect(offsets(vectors.radius.data)).toEqual([4, 12, 28, 52, 84, 124]);
+    }
+  } finally {
+    pass.end();
+    columns.destroy();
+    device.destroy();
+  }
+});
 
 test('LayerColumns rejects mismatched columns without destroying the previous uploads', async () => {
   const device = new NullDevice({});
