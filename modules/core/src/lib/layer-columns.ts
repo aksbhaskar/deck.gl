@@ -468,15 +468,16 @@ export class LayerColumns {
       // Accessor fallback buffers are contiguous. Borrow ranges matching the already
       // validated Arrow chunks, without copying or relaxing the column length contract.
       let start = 0;
+      let chunkIndex = 0;
+      let chunkStart = 0;
       const data = (prepared.chunkLengths ?? [])
         .filter(length => length > 0)
         .map(length => {
-          let chunkStart = 0;
-          const chunk = column.data.find(candidate => {
-            if (start < chunkStart + candidate.length) return true;
-            chunkStart += candidate.length;
-            return false;
-          })!;
+          let chunk = column.data[chunkIndex];
+          while (start >= chunkStart + chunk.length) {
+            chunkStart += chunk.length;
+            chunk = column.data[++chunkIndex];
+          }
           const byteOffset = chunk.byteOffset + (start - chunkStart) * chunk.byteStride;
           start += length;
           return {
