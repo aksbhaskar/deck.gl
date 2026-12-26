@@ -371,7 +371,7 @@ export function getTextFromBuffer({
   const elementStride = stride ? stride / bytesPerElement : 1;
   const elementOffset = offset ? offset / bytesPerElement : 0;
   const characterCount =
-    startIndices[length] || Math.ceil((value.length - elementOffset) / elementStride);
+    startIndices[length] ?? Math.ceil((value.length - elementOffset) / elementStride);
   const autoCharacterSet = characterSet && new Set<number>();
 
   const texts = new Array(length);
@@ -391,7 +391,7 @@ export function getTextFromBuffer({
 
   for (let index = 0; index < length; index++) {
     const startIndex = startIndices[index];
-    const endIndex = startIndices[index + 1] || characterCount;
+    const endIndex = startIndices[index + 1] ?? characterCount;
     const codesAtIndex = codes.subarray(startIndex, endIndex);
     // @ts-ignore TS wants the argument to be number[] but typed array works too
     texts[index] = String.fromCodePoint.apply(null, codesAtIndex);
