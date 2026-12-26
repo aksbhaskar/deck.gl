@@ -24,7 +24,7 @@ import type {Table} from 'apache-arrow';
 import type {BinaryFeatureCollection} from '@loaders.gl/core/schema';
 import type {Feature, Geometry, GeoJSON} from 'geojson';
 
-import {replaceInRange} from '../utils';
+import {findRowStart, replaceInRange} from '../utils';
 import {BinaryFeatureTypes, binaryToFeatureForAccesor} from './geojson-binary';
 import {
   POINT_LAYER,
@@ -553,11 +553,12 @@ export default class GeoJsonLayer<
     const {layerProps, binary} = this.state;
     let {highlightedObjectIndex} = this.props;
 
-    if (!binary && Number.isFinite(highlightedObjectIndex)) {
-      // @ts-expect-error TODO - type non-binary data
-      highlightedObjectIndex = layerProps.points.data.findIndex(
-        d => d.__source.index === highlightedObjectIndex
-      );
+    if (!binary && highlightedObjectIndex !== null && Number.isFinite(highlightedObjectIndex)) {
+      // MultiPoint features repeat the same source index. Other geometries leave gaps.
+      const points = layerProps.points!.data as {__source: {index: number}}[];
+      const index = findRowStart(points, d => d.__source.index, highlightedObjectIndex);
+      highlightedObjectIndex =
+        points[index]?.__source.index === highlightedObjectIndex ? index : -1;
     }
 
     // Avoid duplicate sub layer ids
