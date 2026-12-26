@@ -207,6 +207,28 @@ test('scale-utils#quantileScale', () => {
   }
 });
 
+test('scale-utils#quantileScale preserves bin order and excludes nonfinite weights', () => {
+  const bins = new Float32Array([55, 10, Infinity, -2, 4, NaN, -Infinity, -2, 999]);
+  const original = bins.slice();
+  const output = applyScaleQuantile(bins.subarray(1, 8), 4);
+
+  expect(output.domain).toEqual([-2, 1, 5.5]);
+  expect(output.attribute.value).toEqual(new Float32Array([3, NaN, 1, 2, NaN, NaN, 1]));
+  expect(bins).toEqual(original);
+});
+
+test('scale-utils#quantileScale handles empty and single-value domains', () => {
+  expect(applyScaleQuantile(new Float32Array([NaN, Infinity]), 2).domain).toEqual([undefined]);
+  expect(applyScaleQuantile(new Float32Array([-0, NaN]), 2).domain).toEqual([-0]);
+});
+
+test('AttributeWithScale#CPU preserves precision of percentile cutoffs', () => {
+  const input = {value: new Float64Array([1, 1 + 2 ** -25]), size: 1};
+  const scale = new AttributeWithScale(input, 2);
+  scale.update({scaleType: 'linear', lowerPercentile: 50, upperPercentile: 100});
+  expect(scale.cutoff).toEqual([1 + 2 ** -26, Infinity]);
+});
+
 test('scale-utils#ordinalScale', () => {
   for (const tc of ORDINAL_SCALE_TEST_CASES) {
     const output = applyScaleOrdinal(new Float32Array(tc.values));

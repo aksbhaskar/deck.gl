@@ -173,7 +173,7 @@ export function applyScaleQuantile(
   attribute: BinaryAttribute;
   domain: number[];
 } {
-  const sortedValues = Array.from(values).filter(Number.isFinite).sort(ascending);
+  const sortedValues = getSortedFiniteValues(values);
   let i = 0;
   const n = Math.max(1, rangeLength);
   const thresholds: number[] = new Array(n - 1);
@@ -219,11 +219,32 @@ function getAttributeValue(input: AggregationResult, length: number): Float32Arr
   return result;
 }
 
-function ascending(a: number, b: number): number {
-  return a - b;
+/** Sort a private copy so each input weight stays associated with its bin. */
+function getSortedFiniteValues(values: ArrayLike<number>): ArrayLike<number> {
+  // Binary attributes can supply wider values. Preserve their precision.
+  if (!(values instanceof Float32Array)) {
+    return Array.from(values)
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b);
+  }
+
+  const copy = new Float32Array(values.length);
+  let count = 0;
+  let sorted = true;
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    if (Number.isFinite(value)) {
+      if (count > 0 && value < copy[count - 1]) {
+        sorted = false;
+      }
+      copy[count++] = value;
+    }
+  }
+  const finite = copy.subarray(0, count);
+  return sorted ? finite : finite.sort();
 }
 
-function threshold(domain: number[], fraction: number): number {
+function threshold(domain: ArrayLike<number>, fraction: number): number {
   const domainLength = domain.length;
   if (fraction <= 0 || domainLength < 2) {
     return domain[0];
