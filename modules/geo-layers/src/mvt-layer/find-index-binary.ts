@@ -60,11 +60,25 @@ function findIndexByType(
   // Look for the uniqueIdProperty
   let featureIndex = -1;
   if (uniqueIdProperty in geomData.numericProps) {
-    const vertexIndex = geomData.numericProps[uniqueIdProperty].value.findIndex(
-      (x, i) =>
-        x === featureId && featureIds[i] >= startFeatureIndex && featureIds[i] < endFeatureIndex
-    );
-    return vertexIndex >= 0 ? geomData.globalFeatureIds.value[vertexIndex] : -1;
+    /** Numeric properties repeat per vertex. */
+    const values = geomData.numericProps[uniqueIdProperty].value;
+    /** Skip unmatched vertices on common buffers. Node 24.18 misses negative Float16 IDs. */
+    const first =
+      typeof featureId === 'number' &&
+      (values instanceof Float32Array || values instanceof Float64Array)
+        ? values.indexOf(featureId)
+        : 0;
+    // The same ID may occur in an earlier layer.
+    for (let i = first; i >= 0 && i < values.length; i++) {
+      if (
+        values[i] === featureId &&
+        featureIds[i] >= startFeatureIndex &&
+        featureIds[i] < endFeatureIndex
+      ) {
+        return geomData.globalFeatureIds.value[i];
+      }
+    }
+    return -1;
   } else if (uniqueIdProperty) {
     featureIndex = findIndex(
       geomData.properties,
