@@ -35,10 +35,25 @@ export function getMetersPerUnit(
   return [x, y, z];
 }
 
-// Assume data array is sorted by <accessor>
-// Replaces the specified range with a new subarray
-// Mutates the data array
-// Returns {startRow, endRow} of the inserted items
+/** Find the first entry with source index >= row in sorted data, or data.length. */
+export function findRowStart<T>(data: T[], getIndex: (d: T) => number, row: number): number {
+  if (!data.length || getIndex(data[0]) >= row) {
+    return 0;
+  }
+  let low = 1;
+  let high = data.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (getIndex(data[mid]) >= row) {
+      high = mid;
+    } else {
+      low = mid + 1;
+    }
+  }
+  return low;
+}
+
+/** Replace a range in sorted data in place and return the bounds of the inserted items. */
 export function replaceInRange({
   data,
   getIndex,
@@ -51,19 +66,10 @@ export function replaceInRange({
   replace: any[];
 }): {startRow: Number; endRow: number} {
   const {startRow = 0, endRow = Infinity} = dataRange;
-  const count = data.length;
-  let replaceStart = count;
-  let replaceEnd = count;
-  for (let i = 0; i < count; i++) {
-    const row = getIndex(data[i]);
-    if (replaceStart > i && row >= startRow) {
-      replaceStart = i;
-    }
-    if (row >= endRow) {
-      replaceEnd = i;
-      break;
-    }
-  }
+  const start = findRowStart(data, getIndex, startRow);
+  const replaceEnd = findRowStart(data, getIndex, endRow);
+  // The original scan stopped at the end even if it had not reached the start.
+  const replaceStart = start > replaceEnd ? data.length : start;
   let index = replaceStart;
   const dataLengthChanged = replaceEnd - replaceStart !== replace.length;
   // Save the items after replaceEnd before we overwrite data
